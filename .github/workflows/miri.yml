@@ -1,0 +1,45 @@
+name: Miri
+
+on:
+  push:
+    branches: [ "main" ]
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: read
+
+jobs:
+  miri:
+    name: Miri tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@fa2e9d605c4eeb9fcad4c99c224cee0c6c7f3594 # v2.16.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Install nightly toolchain with Miri
+        run: rustup toolchain install nightly --profile minimal -c miri,rust-src
+
+      - name: Apt update
+        run: sudo apt-get update
+
+      - name: Install TPM 2.0 Reference Implementation build dependencies
+        run: sudo apt install -y build-essential cmake pkg-config
+
+      - name: Set up Miri
+        run: cargo +nightly miri setup
+
+      - name: Run tests under Miri
+        run: make miri
